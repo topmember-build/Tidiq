@@ -1,0 +1,3 @@
+COINGECKO_API_KEY=
+# Optional: a free key from developers.jup.ag makes quotes twice as fast
+JUPITER_API_KEY=
