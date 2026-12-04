@@ -2,6 +2,8 @@ import { useState } from "react";
 import type { TokenAccount } from "./classify";
 import { BATCH, FEE_PER_TX_SOL, type Receipt } from "./close";
 
+// Receipt links have to name the network when testing on devnet.
+const CLUSTER = import.meta.env.MODE === "devnet" ? "?cluster=devnet" : "";
 const sol = (accounts: TokenAccount[]) => accounts.reduce((sum, a) => sum + a.lamports, 0) / 1e9;
 const short = (s: string) => `${s.slice(0, 4)}…${s.slice(-4)}`;
 
@@ -59,7 +61,7 @@ export function Review({ accounts, total, busy, onBack, onConfirm }: {
 export function Done({ receipt, onDone }: { receipt: Receipt; onDone: () => void }) {
   const { closed, signatures, unconfirmed, refused, error } = receipt;
   const link = (sig: string, label: string) => (
-    <li key={sig}><a href={`https://solscan.io/tx/${sig}`} target="_blank" rel="noreferrer">{label} {short(sig)}</a></li>
+    <li key={sig}><a href={`https://solscan.io/tx/${sig}${CLUSTER}`} target="_blank" rel="noreferrer">{label} {short(sig)}</a></li>
   );
 
   return (

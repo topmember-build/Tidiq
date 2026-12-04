@@ -4,6 +4,7 @@ import { WalletMultiButton } from "@solana/wallet-adapter-react-ui";
 import { PublicKey } from "@solana/web3.js";
 import { groupAccounts, type TokenAccount } from "./classify";
 import { scanWallet } from "./scan";
+import OpenInWallet from "./OpenInWallet";
 import { fetchTokenInfo, type TokenInfo } from "./prices";
 import { SOL_MINT, summarise } from "./summary";
 import { quoteAll, type Quote } from "./quotes";
@@ -104,6 +105,7 @@ export default function App() {
             <h1>Your wallet owes you.</h1>
             <p>On Solana, each token sits in its own account with a small deposit. Empty accounts can still be holding it, and some old tokens still sell. Check what's yours before you sign anything.</p>
             <WalletMultiButton>Check my wallet</WalletMultiButton>
+            <OpenInWallet />
             <form onSubmit={look}>
               <label htmlFor="address">Or check any address. Nothing to connect.</label>
               <div className="field">

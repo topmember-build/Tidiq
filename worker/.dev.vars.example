@@ -1,3 +1,5 @@
+# Solana mainnet RPC URL from your provider. It stays inside the Worker.
+SOLANA_RPC_URL=
 COINGECKO_API_KEY=
 # Optional: a free key from developers.jup.ag makes quotes twice as fast
 JUPITER_API_KEY=

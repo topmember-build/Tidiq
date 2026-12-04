@@ -11,21 +11,18 @@ import "@fontsource/instrument-sans/700.css";
 import "./style.css";
 import App from "./App";
 
-const rpc = import.meta.env.VITE_SOLANA_RPC_URL;
+// Mainnet goes through our Worker, which holds the RPC key. Devnet is public and used only for testing.
+const rpc = import.meta.env.MODE === "devnet" ? "https://api.devnet.solana.com" : `${location.origin}/api/rpc`;
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    {rpc ? (
-      <ConnectionProvider endpoint={rpc}>
-        {/* Empty list: installed wallets are detected through Wallet Standard */}
-        <WalletProvider wallets={[]} autoConnect>
-          <WalletModalProvider>
-            <App />
-          </WalletModalProvider>
-        </WalletProvider>
-      </ConnectionProvider>
-    ) : (
-      <main>Add VITE_SOLANA_RPC_URL to your .env file, then restart the app.</main>
-    )}
+    <ConnectionProvider endpoint={rpc}>
+      {/* Empty list: installed wallets are detected through Wallet Standard */}
+      <WalletProvider wallets={[]} autoConnect>
+        <WalletModalProvider>
+          <App />
+        </WalletModalProvider>
+      </WalletProvider>
+    </ConnectionProvider>
   </StrictMode>,
 );

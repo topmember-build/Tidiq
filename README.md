@@ -75,20 +75,38 @@ Browser (React + Vite)
 **You need:** Node.js 22.12 or newer, a Solana mainnet RPC URL, a CoinGecko API key and a Solana wallet. A Jupiter API key is optional and makes quotes faster.
 
 1. Install packages: `npm install`
-2. Copy `.env.example` to `.env` and set `VITE_SOLANA_RPC_URL`
-3. Copy `worker/.dev.vars.example` to `worker/.dev.vars` and set `COINGECKO_API_KEY` (and optionally `JUPITER_API_KEY`)
+2. Copy `worker/.dev.vars.example` to `worker/.dev.vars`
+3. Set `SOLANA_RPC_URL` and `COINGECKO_API_KEY` in it (and optionally `JUPITER_API_KEY`)
 4. Start the Worker: `npm run worker`
 5. In a second terminal, start the app: `npm run dev`
 6. Open the address Vite prints, usually `http://localhost:5173`
 
-On Windows Command Prompt, use `copy .env.example .env` and `copy worker\.dev.vars.example worker\.dev.vars`.
+On Windows Command Prompt, use `copy worker\.dev.vars.example worker\.dev.vars`.
 
-> Variables starting with `VITE_` are visible in the browser. Restrict your RPC key before deploying publicly. Never commit `.env` or `worker/.dev.vars`.
+> Keys stay inside the Worker and are never built into the page. Never commit `worker/.dev.vars`.
 
 | Command | What it does |
 |---|---|
 | `npm test` | Runs the tests |
 | `npm run build` | Type-checks and builds for production |
+
+## Test closing on devnet
+
+Devnet is Solana's free test network. This gives your wallet 15 empty accounts to close, with no real money involved.
+
+1. `npm run devnet:setup -- YOUR_WALLET_ADDRESS` and follow the faucet instructions it prints.
+2. `npm run worker` in one window and `npm run dev:devnet` in another.
+3. Switch your wallet to devnet, connect, and choose "Claim deposits".
+
+## Deploy
+
+One Cloudflare Worker serves both the app and its API.
+
+1. `npx wrangler login`
+2. `npm run deploy`
+3. `npm run secrets` uploads the values in `worker/.dev.vars`
+
+The Worker allows only the Solana calls the app makes, refuses requests from other websites' pages, and limits each visitor. These limits reduce abuse but are approximate, so keep an eye on your provider's usage.
 
 ## Project layout
 

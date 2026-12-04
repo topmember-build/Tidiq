@@ -1,6 +1,46 @@
 const API = "https://pro-api.coingecko.com/api/v3/onchain/networks/solana/tokens/multi/";
 const USDC = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
 const MINT = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
+
+// The only Solana calls the app makes. Anything else is refused.
+const RPC_METHODS = new Set([
+  "getTokenAccountsByOwner", "getLatestBlockhash", "simulateTransaction",
+  "sendTransaction", "getSignatureStatuses", "getBlockHeight",
+]);
+const TOKEN_PROGRAMS = new Set(["TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA", "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb"]);
+const MAX_RPC_BODY = 4000;
+
+// Forwards allowed calls to the RPC provider, so its address and key never reach the browser.
+async function rpc(request, env) {
+  if (request.method !== "POST") return new Response("Not found", { status: 404 });
+  if (!env.SOLANA_RPC_URL) return Response.json({ error: "SOLANA_RPC_URL is not set." }, { status: 500 });
+
+  const text = await request.text();
+  if (text.length > MAX_RPC_BODY) return Response.json({ error: "Request too large." }, { status: 413 });
+  let call;
+  try {
+    call = JSON.parse(text);
+  } catch {
+    return Response.json({ error: "Bad request." }, { status: 400 });
+  }
+  // A single call only: no batches. Account lookups are limited to the two token programs.
+  if (!call || !RPC_METHODS.has(call.method) ||
+      (call.method === "getTokenAccountsByOwner" && !TOKEN_PROGRAMS.has(call.params?.[1]?.programId))) {
+    return Response.json({ error: "That call is not allowed." }, { status: 403 });
+  }
+
+  const res = await fetch(env.SOLANA_RPC_URL, { method: "POST", headers: { "content-type": "application/json" }, body: text }).catch(() => null);
+  if (!res) return Response.json({ error: "Couldn't reach Solana. Try again." }, { status: 502 });
+  return new Response(res.body, { status: res.status, headers: { "content-type": "application/json" } });
+}
+
+// Per-visitor limits. The bindings only exist where wrangler.toml declares them.
+async function limited(request, limiter) {
+  if (!limiter) return false;
+  const { success } = await limiter.limit({ key: request.headers.get("cf-connecting-ip") ?? "local" });
+  return !success;
+}
+
 const num = (v) => (v == null || v === "" || !Number.isFinite(Number(v)) ? null : Number(v));
 
 // What a token amount would sell for in USDC, according to Jupiter. Quote only: no wallet is sent.
@@ -25,6 +65,15 @@ async function quote(url, env) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    // Stops other websites from using this Worker from their visitors' browsers.
+    const site = request.headers.get("sec-fetch-site");
+    if (site === "cross-site" || site === "same-site") return new Response("Forbidden", { status: 403 });
+
+    const isRpc = url.pathname === "/api/rpc";
+    if (await limited(request, isRpc ? env.RPC_LIMIT : env.DATA_LIMIT)) {
+      return Response.json({ keyed: Boolean(env.JUPITER_API_KEY), error: "Too many requests. Wait a minute and try again." }, { status: 429 });
+    }
+    if (isRpc) return rpc(request, env);
     if (request.method === "GET" && url.pathname === "/api/quote") return quote(url, env);
     if (request.method !== "GET" || url.pathname !== "/api/tokens") return new Response("Not found", { status: 404 });
 

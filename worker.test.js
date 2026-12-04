@@ -26,3 +26,33 @@ test("turns a Jupiter quote into dollars without sending a wallet", async () => 
   expect(await res.json()).toEqual({ keyed: false, usd: 1.5 });
   expect(spy.mock.calls[0][0]).not.toContain("taker");
 });
+
+const rpcEnv = { SOLANA_RPC_URL: "https://rpc.example/key" };
+const rpcCall = (body, env = rpcEnv, headers = {}) =>
+  worker.fetch(new Request("http://x/api/rpc", { method: "POST", headers, body: JSON.stringify(body) }), env);
+
+test("forwards an allowed Solana call to the private RPC address", async () => {
+  const spy = vi.fn(async () => Response.json({ result: 1 }));
+  vi.stubGlobal("fetch", spy);
+  const res = await rpcCall({ method: "getBlockHeight" });
+  expect([res.status, spy.mock.calls[0][0]]).toEqual([200, rpcEnv.SOLANA_RPC_URL]);
+});
+
+test("refuses other calls, batches, other programs, other sites and oversized bodies", async () => {
+  const spy = vi.fn();
+  vi.stubGlobal("fetch", spy);
+  const statuses = await Promise.all([
+    rpcCall({ method: "getProgramAccounts" }),
+    rpcCall([{ method: "getBlockHeight" }]),
+    rpcCall({ method: "getTokenAccountsByOwner", params: ["a", { mint }] }),
+    rpcCall({ method: "getBlockHeight" }, rpcEnv, { "sec-fetch-site": "cross-site" }),
+    rpcCall({ method: "sendTransaction", params: ["x".repeat(5000)] }),
+  ]);
+  expect(statuses.map((r) => r.status)).toEqual([403, 403, 403, 403, 413]);
+  expect(spy).not.toHaveBeenCalled();
+});
+
+test("stops a visitor who goes over the limit", async () => {
+  const res = await rpcCall({ method: "getBlockHeight" }, { ...rpcEnv, RPC_LIMIT: { limit: async () => ({ success: false }) } });
+  expect(res.status).toBe(429);
+});
