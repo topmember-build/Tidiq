@@ -56,3 +56,18 @@ test("stops a visitor who goes over the limit", async () => {
   const res = await rpcCall({ method: "getBlockHeight" }, { ...rpcEnv, RPC_LIMIT: { limit: async () => ({ success: false }) } });
   expect(res.status).toBe(429);
 });
+
+test("builds a USDC trade for the owner without adding a fee", async () => {
+  const spy = vi.fn(async () => Response.json({ transaction: "AAAA", requestId: "r", outAmount: "2500000" }));
+  vi.stubGlobal("fetch", spy);
+  const res = await worker.fetch(new Request(`http://x/api/order?mint=${mint}&amount=5&taker=${mint}`), {});
+  expect(await res.json()).toEqual({ transaction: "AAAA", requestId: "r", usd: 2.5 });
+  expect(spy.mock.calls[0][0]).toContain("outputMint=EPjFWdd5");
+  expect(spy.mock.calls[0][0]).not.toContain("referral");
+});
+
+test("reports an unreachable execute as unknown, not failed", async () => {
+  vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("offline"); }));
+  const res = await worker.fetch(new Request("http://x/api/execute", { method: "POST", body: '{"signedTransaction":"AA","requestId":"r"}' }), {});
+  expect((await res.json()).status).toBe("Unknown");
+});

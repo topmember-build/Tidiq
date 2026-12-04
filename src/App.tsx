@@ -5,13 +5,15 @@ import { PublicKey } from "@solana/web3.js";
 import { groupAccounts, type TokenAccount } from "./classify";
 import { scanWallet } from "./scan";
 import OpenInWallet from "./OpenInWallet";
-import { fetchTokenInfo, type TokenInfo } from "./prices";
+import { fetchTokenInfo, isCopycat, type TokenInfo } from "./prices";
 import { SOL_MINT, summarise } from "./summary";
 import { quoteAll, type Quote } from "./quotes";
 import Logo from "./Logo";
 import Trays from "./Trays";
 import { closable, closeAccounts, ROUND, type Receipt } from "./close";
 import { Done, Review } from "./Closing";
+import { SELL_ROUND, sellTokens, type SellItem, type SellResult } from "./sell";
+import { SellReview, Sold } from "./Selling";
 
 const short = (s: string) => `${s.slice(0, 4)}…${s.slice(-4)}`;
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -20,10 +22,13 @@ type Scan = { accounts: TokenAccount[]; info: Map<string, TokenInfo> };
 
 export default function App() {
   const { connection } = useConnection();
-  const { publicKey, sendTransaction } = useWallet();
+  const { publicKey, sendTransaction, signTransaction } = useWallet();
   const [reviewing, setReviewing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [receipt, setReceipt] = useState<Receipt | null>(null);
+  const [selling, setSelling] = useState(false);
+  const [sellStep, setSellStep] = useState(0);
+  const [sales, setSales] = useState<SellResult[] | null>(null);
   const [typed, setTyped] = useState("");
   const [preview, setPreview] = useState<PublicKey | null>(null);
   const [formError, setFormError] = useState("");
@@ -54,6 +59,8 @@ export default function App() {
   useEffect(() => {
     setReviewing(false);
     setReceipt(null);
+    setSelling(false);
+    setSales(null);
   }, [ownerId]);
 
   const [quotes, setQuotes] = useState(new Map<string, Quote>());
@@ -80,6 +87,23 @@ export default function App() {
     setBusy(false);
     setReviewing(false);
     setReceipt(result);
+  }
+
+  // Selling is offered once every quote is in. Jupiter only trades on mainnet.
+  const sorted = scan ? summarise(scan.accounts, scan.info, quotes) : null;
+  const toSell: SellItem[] =
+    sorted && !sorted.pending.length && import.meta.env.MODE !== "devnet"
+      ? sorted.sellable.map((r) => ({ account: r.account, name: (r.info?.symbol || short(r.account.mint)) + (isCopycat(r.info) ? " (copy)" : ""), usd: r.usd ?? 0 }))
+      : [];
+
+  async function confirmSell(chosen: SellItem[]) {
+    if (!publicKey || !signTransaction || busy) return;
+    setBusy(true);
+    setSellStep(0);
+    const results = await sellTokens(connection, publicKey, chosen, signTransaction, setSellStep);
+    setBusy(false);
+    setSelling(false);
+    setSales(results);
   }
 
   function look(e: FormEvent) {
@@ -146,17 +170,25 @@ export default function App() {
       {scan && receipt && (
         <Done receipt={receipt} onDone={() => { setReceipt(null); setAttempt((n) => n + 1); }} />
       )}
-      {scan && !receipt && reviewing && canSign && (
+      {scan && sales && (
+        <Sold results={sales} onDone={() => { setSales(null); setAttempt((n) => n + 1); }} />
+      )}
+      {scan && !receipt && !sales && reviewing && canSign && (
         <Review accounts={toClose.slice(0, ROUND)} total={toClose.length} busy={busy} onBack={() => setReviewing(false)} onConfirm={confirmClose} />
       )}
-      {scan && !receipt && !reviewing && (
+      {scan && selling && canSign && (
+        <SellReview items={toSell.slice(0, SELL_ROUND)} more={Math.max(0, toSell.length - SELL_ROUND)} busy={busy} step={sellStep} onBack={() => setSelling(false)} onConfirm={confirmSell} />
+      )}
+      {scan && !receipt && !reviewing && !selling && !sales && (
         <Trays {...scan} quotes={quotes}>
-          {toClose.length > 0 &&
-            (canSign ? (
-              <button className="primary" onClick={() => setReviewing(true)}>Claim deposits</button>
-            ) : (
-              <p className="muted">Is this yours? Connect it to claim the deposits.</p>
-            ))}
+          {canSign ? (
+            <>
+              {toClose.length > 0 && <button className="primary" onClick={() => setReviewing(true)}>Claim deposits</button>}
+              {toSell.length > 0 && signTransaction && <button className="secondary" onClick={() => setSelling(true)}>Sell small tokens</button>}
+            </>
+          ) : (
+            (toClose.length > 0 || toSell.length > 0) && <p className="muted">Is this yours? Connect it to claim or sell.</p>
+          )}
         </Trays>
       )}
 

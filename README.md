@@ -1,6 +1,6 @@
 # Tidiq
 
-**Your wallet owes you.** Tidiq scans a Solana wallet, sorts what's in it, and helps you get back the deposits held by empty token accounts.
+**Your wallet owes you.** Tidiq scans a Solana wallet, sorts what's in it, and helps you get back the deposits held by empty token accounts and sell small leftover tokens.
 
 On Solana, each token sits in its own account with a small deposit. Empty accounts can still be holding it, and some old tokens still sell. Tidiq shows which is which before you sign anything.
 
@@ -28,6 +28,7 @@ Built for the [Long Tail hackathon](https://superteam.fun/earn/hackathon/long-ta
 | Not touched | Frozen accounts and likely collectibles |
 
 - **Claim deposits.** Review the empty accounts, untick any you want to keep, approve in your wallet and get a receipt.
+- **Sell small tokens.** Tick the ones you want, approve each trade, and receive USDC through [Jupiter](https://developers.jup.ag).
 - **Spot copycats.** Tokens named USDC or USDT with a different mint address are flagged.
 
 - **Works on phones.** Open it inside Phantom or Solflare to connect.
@@ -35,6 +36,9 @@ Built for the [Long Tail hackathon](https://superteam.fun/earn/hackathon/long-ta
 ## Safety
 
 - Scanning is read-only. Look-only mode cannot request a signature.
+- No token is ticked for sale in advance. A trade is skipped if it now pays under 90% of the price shown.
+- A trade with an unclear result is reported as unconfirmed, and no further trades are sent.
+- Tidiq adds no fee of its own to trades.
 - Closing is offered only for the connected wallet, and only for empty accounts it has authority to close.
 - Each transaction is simulated before you are asked to sign.
 - The returned deposit always goes to the wallet owner.
@@ -59,6 +63,7 @@ Price multiplied by balance can badly overstate what a token is worth, so the am
 
 - Wallet connection through the Solana wallet adapter (Wallet Standard)
 - Reads accounts from both the Token and Token-2022 programs
+- Signs Jupiter's versioned swap transactions with the connected wallet, after a dry run
 - Builds `CloseAccount` instructions, simulates them, sends them through the connected wallet and confirms them on mainnet
 
 No custom on-chain program is deployed.
@@ -70,7 +75,8 @@ Browser (React + Vite)
  └── Server function (Vercel, or a Cloudflare Worker)
       ├── /api/rpc ......... Solana RPC: scan, simulate, send, confirm
       ├── /api/tokens ...... CoinGecko API
-      └── /api/quote ....... Jupiter quote
+      ├── /api/quote ....... Jupiter quote
+      └── /api/order, /api/execute ... Jupiter swap
 ```
 
 ## Run it locally
@@ -124,6 +130,7 @@ The server refuses unlisted Solana calls and requests from other websites' pages
 |---|---|
 | `src/scan.ts`, `src/classify.ts` | Reading and grouping token accounts |
 | `src/prices.ts`, `src/quotes.ts`, `src/summary.ts` | CoinGecko data, Jupiter quotes and totals |
+| `src/sell.ts`, `src/Selling.tsx` | Selling tokens, review and results |
 | `src/close.ts`, `src/Closing.tsx` | Closing accounts, review and receipt |
 | `src/Trays.tsx` | The sorted wallet view |
 | `worker/` | Server code that holds the API keys |
@@ -132,7 +139,8 @@ The server refuses unlisted Solana calls and requests from other websites' pages
 
 ## Limitations
 
-- Selling tokens is not built yet. Tidiq shows what a token would fetch, and only closes empty accounts.
+- Selling has been tested with stand-in data only, not yet with a real trade.
+- Selling works on mainnet only, 10 tokens per round, and needs a little SOL for fees.
 - Account closing has been tested on devnet.
 - Quotes change, and are shown before fees.
 - Large wallets take a while, as quotes are fetched one at a time to respect rate limits.

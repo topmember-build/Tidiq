@@ -62,6 +62,54 @@ async function quote(url, env) {
   return Response.json({ keyed, usd: res.ok && out > 0 ? out / 1e6 : null });
 }
 
+const JUPITER = "https://api.jup.ag/swap/v2";
+const MAX_TX_BODY = 4000;
+const jupiterHeaders = (env, extra = {}) => (env.JUPITER_API_KEY ? { ...extra, "x-api-key": env.JUPITER_API_KEY } : extra);
+
+// An unsigned trade into USDC for the owner to sign. No referral or platform fee is added by Tidiq.
+async function order(url, env) {
+  const mint = url.searchParams.get("mint") ?? "";
+  const amount = url.searchParams.get("amount") ?? "";
+  const taker = url.searchParams.get("taker") ?? "";
+  if (!MINT.test(mint) || !MINT.test(taker) || !/^[1-9]\d{0,19}$/.test(amount)) {
+    return Response.json({ error: "Bad request." }, { status: 400 });
+  }
+  const query = new URLSearchParams({ inputMint: mint, outputMint: USDC, amount, taker });
+  const res = await fetch(`${JUPITER}/order?${query}`, { headers: jupiterHeaders(env) }).catch(() => null);
+  if (res?.status === 429) return Response.json({ error: "Jupiter is busy. Try again in a minute." }, { status: 429 });
+  const body = await res?.json().catch(() => null);
+  if (!res?.ok || !body) return Response.json({ error: "No trade is available for this token right now." }, { status: 502 });
+  if (!body.transaction || !body.requestId) {
+    return Response.json({ error: body.errorMessage ?? "No trade is available for this token right now." }, { status: 409 });
+  }
+  return Response.json({ transaction: body.transaction, requestId: body.requestId, usd: Number(body.outAmount) / 1e6 });
+}
+
+// Hands the signed trade to Jupiter, which sends it. "Unknown" means it may or may not have happened.
+async function execute(request, env) {
+  const text = await request.text();
+  if (text.length > MAX_TX_BODY) return Response.json({ error: "Request too large." }, { status: 413 });
+  let input;
+  try {
+    input = JSON.parse(text);
+  } catch {
+    input = null;
+  }
+  const { signedTransaction, requestId } = input ?? {};
+  if (typeof signedTransaction !== "string" || typeof requestId !== "string") {
+    return Response.json({ status: "Failed", error: "Bad request." }, { status: 400 });
+  }
+  const res = await fetch(`${JUPITER}/execute`, {
+    method: "POST",
+    headers: jupiterHeaders(env, { "content-type": "application/json" }),
+    body: JSON.stringify({ signedTransaction, requestId }),
+  }).catch(() => null);
+  const body = await res?.json().catch(() => null);
+  const unclear = !body || !["Success", "Failed"].includes(body.status) || body.code === -1001 || body.code === -2001;
+  if (unclear) return Response.json({ status: "Unknown", signature: body?.signature });
+  return Response.json({ status: body.status, signature: body.signature, usd: Number(body.totalOutputAmount ?? 0) / 1e6 });
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -74,6 +122,8 @@ export default {
       return Response.json({ keyed: Boolean(env.JUPITER_API_KEY), error: "Too many requests. Wait a minute and try again." }, { status: 429 });
     }
     if (isRpc) return rpc(request, env);
+    if (request.method === "GET" && url.pathname === "/api/order") return order(url, env);
+    if (request.method === "POST" && url.pathname === "/api/execute") return execute(request, env);
     if (request.method === "GET" && url.pathname === "/api/quote") return quote(url, env);
     if (request.method !== "GET" || url.pathname !== "/api/tokens") return new Response("Not found", { status: 404 });
 

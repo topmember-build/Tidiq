@@ -43,7 +43,7 @@ export default function Trays({ accounts, info, quotes, children }: Props) {
             ? `${s.toQuote.length - s.pending.length} of ${s.toQuote.length} tokens priced`
             : nothing
               ? "No empty accounts and nothing small that sells."
-              : "Deposits plus live quotes, before fees. Token selling is coming."}
+              : "Deposits plus live quotes, before fees."}
         </p>
         {children}
       </section>

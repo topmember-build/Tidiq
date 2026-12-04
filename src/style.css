@@ -155,3 +155,9 @@ header { gap: 12px; }
 
 .welcome section > p.inapp { font-size: 1rem; margin: 16px 0 0; }
 .inapp a { color: var(--gold); font-weight: 700; }
+
+/* selling */
+.secondary { display: block; width: 100%; padding: 15px; margin: 10px 0 0; background: transparent; color: inherit; border: 2px solid var(--gold); border-radius: 8px; font: 700 1.05rem "Instrument Sans", sans-serif; cursor: pointer; }
+.outcomes li { display: grid; grid-template-columns: minmax(0, 1fr) max-content; column-gap: 12px; padding: 8px 0; border-bottom: 1px dashed #0003; }
+.outcomes strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.outcomes small, .outcomes a { grid-column: 1 / -1; }
