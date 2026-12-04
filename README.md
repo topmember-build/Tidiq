@@ -135,3 +135,7 @@ The server refuses unlisted Solana calls and requests from other websites' pages
 - Quotes change, and are shown before fees.
 - Large wallets take a while, as quotes are fetched one at a time to respect rate limits.
 - Some Token-2022 accounts cannot be closed. These fail the simulation and are skipped.
+
+## License
+
+[MIT](LICENSE)
