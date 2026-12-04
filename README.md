@@ -28,7 +28,7 @@ Built for the [Long Tail hackathon](https://superteam.fun/earn/hackathon/long-ta
 - **Claim deposits.** Review the empty accounts, untick any you want to keep, approve in your wallet and get a receipt.
 - **Spot copycats.** Tokens named USDC or USDT with a different mint address are flagged.
 
-**Not yet available:** selling tokens. Tidiq currently shows quotes only.
+- **Works on phones.** Open it inside Phantom or Solflare to connect.
 
 ## Safety
 
@@ -37,7 +37,8 @@ Built for the [Long Tail hackathon](https://superteam.fun/earn/hackathon/long-ta
 - Each transaction is simulated before you are asked to sign.
 - The returned deposit always goes to the wallet owner.
 - Accounts are closed up to 12 per transaction and 48 per round.
-- API keys stay in the Cloudflare Worker and are never sent to the browser.
+- API keys and the RPC address stay on the server and are never sent to the browser.
+- The server forwards only the Solana calls the app makes.
 
 ## How CoinGecko API is used
 
@@ -64,8 +65,8 @@ No custom on-chain program is deployed.
 
 ```
 Browser (React + Vite)
- ├── Solana RPC ............ scan, simulate, send, confirm
- └── Cloudflare Worker
+ └── Server function (Vercel, or a Cloudflare Worker)
+      ├── /api/rpc ......... Solana RPC: scan, simulate, send, confirm
       ├── /api/tokens ...... CoinGecko API
       └── /api/quote ....... Jupiter quote
 ```
@@ -100,13 +101,20 @@ Devnet is Solana's free test network. This gives your wallet 15 empty accounts t
 
 ## Deploy
 
-One Cloudflare Worker serves both the app and its API.
+**Vercel**
+
+1. Import the GitHub repository at vercel.com. The Vite settings are detected automatically.
+2. Add `SOLANA_RPC_URL`, `COINGECKO_API_KEY` and optionally `JUPITER_API_KEY` as environment variables.
+3. Deploy.
+4. In the project's Firewall settings, add a rate limit rule for paths starting with `/api/`.
+
+**Cloudflare**
 
 1. `npx wrangler login`
 2. `npm run deploy`
 3. `npm run secrets` uploads the values in `worker/.dev.vars`
 
-The Worker allows only the Solana calls the app makes, refuses requests from other websites' pages, and limits each visitor. These limits reduce abuse but are approximate, so keep an eye on your provider's usage.
+The server refuses unlisted Solana calls and requests from other websites' pages. Rate limits reduce abuse but do not stop it, so watch your provider's usage.
 
 ## Project layout
 
@@ -116,10 +124,14 @@ The Worker allows only the Solana calls the app makes, refuses requests from oth
 | `src/prices.ts`, `src/quotes.ts`, `src/summary.ts` | CoinGecko data, Jupiter quotes and totals |
 | `src/close.ts`, `src/Closing.tsx` | Closing accounts, review and receipt |
 | `src/Trays.tsx` | The sorted wallet view |
-| `worker/` | Cloudflare Worker that holds the API keys |
+| `worker/` | Server code that holds the API keys |
+| `api/`, `vercel.json` | Runs that code on Vercel |
+| `scripts/` | Creates test accounts on devnet |
 
 ## Limitations
 
+- Selling tokens is not built yet. Tidiq shows what a token would fetch, and only closes empty accounts.
+- Account closing has been tested on devnet.
 - Quotes change, and are shown before fees.
 - Large wallets take a while, as quotes are fetched one at a time to respect rate limits.
 - Some Token-2022 accounts cannot be closed. These fail the simulation and are skipped.

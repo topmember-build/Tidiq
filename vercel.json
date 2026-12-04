@@ -1,0 +1,4 @@
+{
+  "framework": "vite",
+  "rewrites": [{ "source": "/api/:route", "destination": "/api/index?route=:route" }]
+}
