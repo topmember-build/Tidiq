@@ -4,6 +4,8 @@
 
 On Solana, each token sits in its own account with a small deposit. Empty accounts can still be holding it, and some old tokens still sell. Tidiq shows which is which before you sign anything.
 
+**Live app:** https://try-tidiq.vercel.app
+
 Built for the [Long Tail hackathon](https://superteam.fun/earn/hackathon/long-tail) (Consumer Apps track).
 
 ![Tidiq home page](docs/home.png)
