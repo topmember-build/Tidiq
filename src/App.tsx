@@ -1,22 +1,19 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { useConnection, useWallet } from "@solana/wallet-adapter-react";
 import { WalletMultiButton } from "@solana/wallet-adapter-react-ui";
 import { PublicKey } from "@solana/web3.js";
 import { groupAccounts, type TokenAccount } from "./classify";
 import { scanWallet } from "./scan";
-import { fetchTokenInfo, isCopycat, type TokenInfo } from "./prices";
-import { KEEP_ABOVE_USD, SOL_MINT, summarise } from "./summary";
+import { fetchTokenInfo, type TokenInfo } from "./prices";
+import { SOL_MINT, summarise } from "./summary";
 import { quoteAll, type Quote } from "./quotes";
 import Logo from "./Logo";
-import CountUp from "./CountUp";
+import Trays from "./Trays";
 import { closable, closeAccounts, ROUND, type Receipt } from "./close";
 import { Done, Review } from "./Closing";
 
 const short = (s: string) => `${s.slice(0, 4)}…${s.slice(-4)}`;
-const usd = (n: number) =>
-  n > 0 && n < 0.01 ? "under $0.01" : n.toLocaleString("en-US", { style: "currency", currency: "USD" });
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 type Scan = { accounts: TokenAccount[]; info: Map<string, TokenInfo> };
 
@@ -102,37 +99,38 @@ export default function App() {
       </header>
 
       {!owner && (
-        <section className="welcome">
-          <div className="tidy" aria-hidden="true">
-            {Array.from({ length: 6 }, (_, i) => <span key={i} />)}
+        <div className="welcome">
+          <section>
+            <h1>Your wallet owes you.</h1>
+            <p>On Solana, each token sits in its own account with a small deposit. Empty accounts can still be holding it, and some old tokens still sell. Check what's yours before you sign anything.</p>
+            <WalletMultiButton>Check my wallet</WalletMultiButton>
+            <form onSubmit={look}>
+              <label htmlFor="address">Or check any address. Nothing to connect.</label>
+              <div className="field">
+                <input id="address" value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="Wallet address" autoComplete="off" spellCheck={false} />
+                <button disabled={!typed.trim()}>Check</button>
+              </div>
+              {formError && <p role="alert">{formError}</p>}
+            </form>
+          </section>
+          <div className="tray show" aria-hidden="true">
+            {["#ffcf33", "#ff6b4a", "#7ad7f0", "#b8e986", "#d3b5ff", "#ffcf33", "#7ad7f0"].map((c, i) => <i key={i} style={{ background: c }} />)}
           </div>
-          <h1>Tidy your wallet. Get back what's yours.</h1>
-          <p>Old tokens and empty accounts pile up. Tidiq shows which ones may be worth something.</p>
-          <WalletMultiButton>Connect wallet</WalletMultiButton>
-          <form onSubmit={look}>
-            <label htmlFor="address">Or look at any wallet without connecting</label>
-            <div className="field">
-              <input id="address" value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="Paste a wallet address" autoComplete="off" spellCheck={false} />
-              <button disabled={!typed.trim()}>Look</button>
-            </div>
-            {formError && <p role="alert">{formError}</p>}
-          </form>
-        </section>
+        </div>
       )}
 
       {preview && (
         <p className="notice">
-          Viewing {short(preview.toBase58())}. Look only.{" "}
-          <button className="link" onClick={() => setPreview(null)}>Stop viewing</button>
+          Checking {short(preview.toBase58())}, read only.{" "}
+          <button className="link" onClick={() => setPreview(null)}>Check another</button>
         </p>
       )}
 
       {owner && !scan && !error && (
         <section className="scanning" aria-live="polite">
-          <div className="spinner"><Logo size={72} /></div>
-          <div className="sweep" />
+          <div className="drop" aria-hidden="true"><i /><i /><i /></div>
           <p>{step}</p>
-          <p className="muted">Nothing moves without your approval.</p>
+          <p className="muted">Reading only. Nothing is signed.</p>
         </section>
       )}
 
@@ -150,91 +148,19 @@ export default function App() {
         <Review accounts={toClose.slice(0, ROUND)} total={toClose.length} busy={busy} onBack={() => setReviewing(false)} onConfirm={confirmClose} />
       )}
       {scan && !receipt && !reviewing && (
-        <Result {...scan} quotes={quotes}>
+        <Trays {...scan} quotes={quotes}>
           {toClose.length > 0 &&
             (canSign ? (
-              <button className="primary" onClick={() => setReviewing(true)}>Review empty accounts</button>
+              <button className="primary" onClick={() => setReviewing(true)}>Claim deposits</button>
             ) : (
-              <p className="muted">Connect this wallet to close its empty accounts.</p>
+              <p className="muted">Is this yours? Connect it to claim the deposits.</p>
             ))}
-        </Result>
+        </Trays>
       )}
 
       <footer>
         <a href="https://www.coingecko.com/en/api" target="_blank" rel="noreferrer">Data by CoinGecko API</a>
       </footer>
     </main>
-  );
-}
-
-function Result({ accounts, info, quotes, children }: Scan & { quotes: Map<string, Quote>; children: ReactNode }) {
-  const s = summarise(accounts, info, quotes);
-  const checking = s.pending.length > 0;
-  const nothing = !checking && !s.sellable.length && !s.empty.length;
-  const shelves = [
-    { key: "sell", title: "Small tokens you could sell", count: s.sellable.length },
-    { key: "empty", title: "Empty accounts", count: s.empty.length },
-    { key: "keep", title: "Worth keeping", count: s.keep.length },
-    { key: "stuck", title: "Can't sell right now", count: s.stuck.length },
-    { key: "left", title: "Left alone", count: s.skipped.length },
-  ];
-
-  return (
-    <>
-      <section className={nothing ? "total quiet" : "total"}>
-        {nothing ? (
-          <>
-            <h1>Nothing small to clean up.</h1>
-            <p className="muted">Nothing to get back right now. To try another wallet, disconnect or stop viewing, then paste its address.</p>
-          </>
-        ) : (
-          <>
-            <h1>{checking ? "So far you could get back" : "You could get back about"}</h1>
-            <p className="amount">
-              {s.totalUsd === null ? `${s.depositSol.toFixed(4)} SOL` : <CountUp value={s.totalUsd} format={usd} />}
-            </p>
-            <p className="muted">{checking
-                ? `Getting real quotes: ${s.toQuote.length - s.pending.length} of ${s.toQuote.length} checked.`
-                : "Token amounts are Jupiter quotes and can change. Selling isn't switched on yet."}</p>
-          </>
-        )}
-      </section>
-
-      {children}
-
-      {accounts.length > 0 && (
-        <div className="bar" role="img" aria-label={shelves.map((x) => `${x.title}: ${x.count}`).join(", ")}>
-          {shelves.filter((x) => x.count).map((x) => <span key={x.key} className={x.key} style={{ flexGrow: x.count }} />)}
-        </div>
-      )}
-
-      {shelves.filter((x) => x.count).map((x) => (
-        <details key={x.key} style={{ animationDelay: `${shelves.indexOf(x) * 90}ms` }} className="shelf" open={x.key === "sell"}>
-          <summary>
-            <span className={`dot ${x.key}`} />
-            {x.title}
-            <span className="count">{x.count}</span>
-          </summary>
-          {x.key === "keep" && <p>Stablecoins, and anything that sells for over {usd(KEEP_ABOVE_USD)}. Not counted above.</p>}
-          {(x.key === "sell" || x.key === "keep" || x.key === "stuck") && (
-            <ul>
-              {(x.key === "sell" ? s.sellable : x.key === "keep" ? s.keep : s.stuck).map((r) => (
-                <li key={r.account.address}>
-                  <span>
-                    {r.info?.symbol || short(r.account.mint)}
-                    {isCopycat(r.info) && <small> not the real one</small>}
-                  </span>
-                  <span>{r.usd === null ? r.note : usd(r.usd)}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-          {x.key === "empty" && (
-            <p>{plural(x.count, "account")} holding nothing. Closing may return up to {s.depositSol.toFixed(5)} SOL in deposits.</p>
-          )}
-          {x.key === "left" && <p>Frozen items and likely collectibles. Tidiq won't touch them.</p>}
-        </details>
-      ))}
-    </>
   );
 }

@@ -24,9 +24,9 @@ export function Review({ accounts, total, busy, onBack, onConfirm }: {
     });
 
   return (
-    <>
+    <div className="receipt">
       <section className="total">
-        <h1>You'll get back</h1>
+        <h1>You'll receive</h1>
         <p className="amount small">{sol(chosen).toFixed(5)} SOL</p>
         <p className="muted">
           Network fee about {(approvals * FEE_PER_TX_SOL).toFixed(6)} SOL. Your wallet may add a little for priority.
@@ -37,12 +37,12 @@ export function Review({ accounts, total, busy, onBack, onConfirm }: {
       {total > accounts.length && (
         <p className="muted">Showing {accounts.length} of {total}. Scan again afterwards for the next round.</p>
       )}
-      <ul className="picks">
+      <ul className={accounts.length > 7 ? "picks long" : "picks"}>
         {accounts.map((a) => (
           <li key={a.address}>
             <label>
               <input type="checkbox" checked={!skip.has(a.address)} disabled={busy} onChange={() => toggle(a.address)} />
-              <span>Token {short(a.mint)}</span>
+              <span><i>Token </i>{short(a.mint)}</span>
               <span>{(a.lamports / 1e9).toFixed(5)} SOL</span>
             </label>
           </li>
@@ -52,7 +52,7 @@ export function Review({ accounts, total, busy, onBack, onConfirm }: {
         {busy ? "Waiting for your wallet and Solana…" : `Close ${chosen.length} account${chosen.length === 1 ? "" : "s"}`}
       </button>
       <button className="link" disabled={busy} onClick={onBack}>Go back</button>
-    </>
+    </div>
   );
 }
 
@@ -63,11 +63,11 @@ export function Done({ receipt, onDone }: { receipt: Receipt; onDone: () => void
   );
 
   return (
-    <>
+    <div className="receipt">
       <section className="total">
         {closed.length ? (
           <>
-            <h1>Tidied. You got back</h1>
+            <h1>Paid back to you</h1>
             <p className="amount small">{sol(closed).toFixed(5)} SOL</p>
             <p className="muted">{closed.length} account{closed.length === 1 ? "" : "s"} closed, before the network fee.</p>
           </>
@@ -82,7 +82,8 @@ export function Done({ receipt, onDone }: { receipt: Receipt; onDone: () => void
         {signatures.map((s) => link(s, "Receipt"))}
         {unconfirmed.map((s) => link(s, "Unconfirmed"))}
       </ul>
+      {closed.length > 0 && <p className="stamp">Claimed</p>}
       <button className="primary" onClick={onDone}>Scan again</button>
-    </>
+    </div>
   );
 }

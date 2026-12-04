@@ -11,8 +11,9 @@ async function quote(url, env) {
 
   const query = new URLSearchParams({ inputMint: mint, outputMint: USDC, amount });
   const headers = env.JUPITER_API_KEY ? { "x-api-key": env.JUPITER_API_KEY } : {};
-  const res = await fetch(`https://api.jup.ag/swap/v2/order?${query}`, { headers });
   const keyed = Boolean(env.JUPITER_API_KEY);
+  const res = await fetch(`https://api.jup.ag/swap/v2/order?${query}`, { headers }).catch(() => null);
+  if (!res) return Response.json({ keyed }, { status: 502 });
   if (res.status === 429) return Response.json({ keyed }, { status: 429 });
   if (!res.ok && res.status !== 400 && res.status !== 404) return Response.json({ keyed }, { status: 502 });
 
@@ -33,7 +34,8 @@ export default {
     }
     if (!env.COINGECKO_API_KEY) return Response.json({ error: "CoinGecko key is not set." }, { status: 500 });
 
-    const res = await fetch(API + mints.join(","), { headers: { "x-cg-pro-api-key": env.COINGECKO_API_KEY } });
+    const res = await fetch(API + mints.join(","), { headers: { "x-cg-pro-api-key": env.COINGECKO_API_KEY } }).catch(() => null);
+    if (!res) return Response.json({ error: "Couldn't reach CoinGecko. Check your connection and try again." }, { status: 502 });
     if (!res.ok) return Response.json({ error: `CoinGecko returned ${res.status}.` }, { status: 502 });
 
     const body = await res.json();

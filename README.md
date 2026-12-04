@@ -1,20 +1,107 @@
 # Tidiq
 
-Tidy your wallet. Get back what's yours.
+**Your wallet owes you.** Tidiq scans a Solana wallet, sorts what's in it, and helps you get back the deposits held by empty token accounts.
 
-Built for the Long Tail hackathon (Consumer Apps track).
+On Solana, each token sits in its own account with a small deposit. Empty accounts can still be holding it, and some old tokens still sell. Tidiq shows which is which before you sign anything.
 
-## Setup
-1. `npm install`
-2. Copy `.env.example` to `.env` and set `VITE_SOLANA_RPC_URL`
-3. Copy `worker/.dev.vars.example` to `worker/.dev.vars` and set `COINGECKO_API_KEY`
-4. `npm run worker` in one terminal, `npm run dev` in another
+Built for the [Long Tail hackathon](https://superteam.fun/earn/hackathon/long-tail) (Consumer Apps track).
 
-## How Solana is used
-Connects a wallet, or takes a pasted address for a look-only preview, and reads its Token and Token-2022 accounts. For the connected wallet, empty accounts can be closed after a dry run and a review; the deposit returns to the owner.
+![Tidiq home page](docs/home.png)
+
+![A scanned wallet sorted into compartments (sample data)](docs/results.png)
+
+*The results screenshot uses sample data.*
+
+## What it does
+
+- **Check any wallet.** Connect your own, or paste an address for a read-only look.
+- **See it sorted.** Every token account lands in one group:
+
+| Group | Meaning |
+|---|---|
+| Tokens to sell | Has a buyer, and a quote of $0.10 to $20 |
+| No sale | No price, very little liquidity, no quote, or worth under $0.10 |
+| Empty accounts | Holds no tokens, but still holds a deposit |
+| Yours to keep | SOL, USDC, USDT, or anything quoted above $20 |
+| Not touched | Frozen accounts and likely collectibles |
+
+- **Claim deposits.** Review the empty accounts, untick any you want to keep, approve in your wallet and get a receipt.
+- **Spot copycats.** Tokens named USDC or USDT with a different mint address are flagged.
+
+**Not yet available:** selling tokens. Tidiq currently shows quotes only.
+
+## Safety
+
+- Scanning is read-only. Look-only mode cannot request a signature.
+- Closing is offered only for the connected wallet, and only for empty accounts it has authority to close.
+- Each transaction is simulated before you are asked to sign.
+- The returned deposit always goes to the wallet owner.
+- Accounts are closed up to 12 per transaction and 48 per round.
+- API keys stay in the Cloudflare Worker and are never sent to the browser.
 
 ## How CoinGecko API is used
-A Cloudflare Worker calls the onchain multi-token endpoint for each token's name, price and total liquidity, which decide how tokens are grouped. Data by CoinGecko API.
 
-## Quotes
-Tokens that pass the CoinGecko check are quoted into USDC with Jupiter, through the same Worker.
+CoinGecko is the first filter for every token in the wallet.
+
+- **Endpoint:** `/api/v3/onchain/networks/solana/tokens/multi/{addresses}`, up to 50 tokens per request
+- **Fields:** name, symbol, `price_usd`, `total_reserve_in_usd`
+- **Use:** tokens with no price or under $1,000 of liquidity are set aside as unsellable. The rest are sent for a quote.
+- **SOL price:** used to value the deposits in dollars.
+
+Data by [CoinGecko API](https://www.coingecko.com/en/api).
+
+Price multiplied by balance can badly overstate what a token is worth, so the amounts counted for tokens come from [Jupiter](https://developers.jup.ag) quotes into USDC.
+
+## How Solana is used
+
+- Wallet connection through the Solana wallet adapter (Wallet Standard)
+- Reads accounts from both the Token and Token-2022 programs
+- Builds `CloseAccount` instructions, simulates them, sends them through the connected wallet and confirms them on mainnet
+
+No custom on-chain program is deployed.
+
+## Architecture
+
+```
+Browser (React + Vite)
+ ├── Solana RPC ............ scan, simulate, send, confirm
+ └── Cloudflare Worker
+      ├── /api/tokens ...... CoinGecko API
+      └── /api/quote ....... Jupiter quote
+```
+
+## Run it locally
+
+**You need:** Node.js 22.12 or newer, a Solana mainnet RPC URL, a CoinGecko API key and a Solana wallet. A Jupiter API key is optional and makes quotes faster.
+
+1. Install packages: `npm install`
+2. Copy `.env.example` to `.env` and set `VITE_SOLANA_RPC_URL`
+3. Copy `worker/.dev.vars.example` to `worker/.dev.vars` and set `COINGECKO_API_KEY` (and optionally `JUPITER_API_KEY`)
+4. Start the Worker: `npm run worker`
+5. In a second terminal, start the app: `npm run dev`
+6. Open the address Vite prints, usually `http://localhost:5173`
+
+On Windows Command Prompt, use `copy .env.example .env` and `copy worker\.dev.vars.example worker\.dev.vars`.
+
+> Variables starting with `VITE_` are visible in the browser. Restrict your RPC key before deploying publicly. Never commit `.env` or `worker/.dev.vars`.
+
+| Command | What it does |
+|---|---|
+| `npm test` | Runs the tests |
+| `npm run build` | Type-checks and builds for production |
+
+## Project layout
+
+| Path | Contents |
+|---|---|
+| `src/scan.ts`, `src/classify.ts` | Reading and grouping token accounts |
+| `src/prices.ts`, `src/quotes.ts`, `src/summary.ts` | CoinGecko data, Jupiter quotes and totals |
+| `src/close.ts`, `src/Closing.tsx` | Closing accounts, review and receipt |
+| `src/Trays.tsx` | The sorted wallet view |
+| `worker/` | Cloudflare Worker that holds the API keys |
+
+## Limitations
+
+- Quotes change, and are shown before fees.
+- Large wallets take a while, as quotes are fetched one at a time to respect rate limits.
+- Some Token-2022 accounts cannot be closed. These fail the simulation and are skipped.
