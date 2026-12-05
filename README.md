@@ -137,11 +137,19 @@ The server refuses unlisted Solana calls and requests from other websites' pages
 | `api/`, `vercel.json` | Runs that code on Vercel |
 | `scripts/` | Creates test accounts on devnet |
 
+## Testing
+
+`npm test` runs 27 automated tests. They cover grouping and valuing tokens, closing accounts, selling and its safety stops, and the server's checks.
+
+| Flow | How it has been tested |
+|---|---|
+| Connecting a wallet and viewing its tokens | By hand, in the app |
+| Closing empty accounts | Automated tests, and by hand on devnet |
+| Selling small tokens | Automated tests, and confirmed with a real trade on mainnet |
+
 ## Limitations
 
-- Selling has been tested with stand-in data only, not yet with a real trade.
 - Selling works on mainnet only, 10 tokens per round, and needs a little SOL for fees.
-- Account closing has been tested on devnet.
 - Quotes change, and are shown before fees.
 - Large wallets take a while, as quotes are fetched one at a time to respect rate limits.
 - Some Token-2022 accounts cannot be closed. These fail the simulation and are skipped.
