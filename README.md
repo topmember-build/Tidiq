@@ -14,7 +14,9 @@ Built for the [Long Tail hackathon](https://superteam.fun/earn/hackathon/long-ta
 
 ![A scanned wallet sorted into compartments (sample data)](docs/results.png)
 
-*The results screenshot uses sample data.*
+![Choosing what to sell, with token facts and warnings (sample data)](docs/sell.png)
+
+*The wallet screenshots use sample data.*
 
 ## What it does
 
@@ -31,6 +33,7 @@ Built for the [Long Tail hackathon](https://superteam.fun/earn/hackathon/long-ta
 
 - **Claim deposits.** Review the empty accounts, untick any you want to keep, approve in your wallet and get a receipt.
 - **Sell small tokens.** Tick the ones you want, approve each trade, and receive USDC through [Jupiter](https://developers.jup.ag).
+- **Understand each token.** Logos, recent trading and plain reasons, with warnings before you sell.
 - **Spot copycats.** Tokens named USDC or USDT with a different mint address are flagged.
 
 - **Works on phones.** Open it inside Phantom or Solflare to connect.
@@ -50,12 +53,22 @@ Built for the [Long Tail hackathon](https://superteam.fun/earn/hackathon/long-ta
 
 ## How CoinGecko API is used
 
-CoinGecko is the first filter for every token in the wallet.
+CoinGecko data decides which group a token lands in, and helps you decide what to do with it.
 
-- **Endpoint:** `/api/v3/onchain/networks/solana/tokens/multi/{addresses}`, up to 50 tokens per request
-- **Fields:** name, symbol, `price_usd`, `total_reserve_in_usd`
-- **Use:** tokens with no price or under $1,000 of liquidity are set aside as unsellable. The rest are sent for a quote.
-- **SOL price:** used to value the deposits in dollars.
+**Tokens in the wallet:** `/api/v3/onchain/networks/solana/tokens/multi/{addresses}?include=top_pools`, up to 50 tokens per request.
+
+| Data | What you see |
+|---|---|
+| Name, symbol, logo | Tokens you can recognise |
+| Price and total liquidity | No price, or under $1,000 of liquidity, sets a token aside as unsellable |
+| 24-hour volume, last trade | "$40 traded in 24h", or "No trades in 12 days" |
+| Sellers and price change in the top pool | "3 sellers", or "price down 34%" |
+| Price beside the sale quote | "Price says $12, a sale pays less" |
+| SOL price | The dollar value of your deposits |
+
+**Before selling:** `/api/v3/onchain/networks/solana/tokens/{address}/info`, one request for each token on the sell screen (up to 10).
+
+Tidiq reports a flagged honeypot, an active freeze or mint authority, a developer holding 10% or more, and top 10 holders with 70% or more. Anything CoinGecko doesn't know is shown as unknown. No token is ever called safe.
 
 Data by [CoinGecko API](https://www.coingecko.com/en/api).
 
@@ -76,7 +89,8 @@ No custom on-chain program is deployed.
 Browser (React + Vite)
  └── Server function (Vercel, or a Cloudflare Worker)
       ├── /api/rpc ......... Solana RPC: scan, simulate, send, confirm
-      ├── /api/tokens ...... CoinGecko API
+      ├── /api/tokens ...... CoinGecko API: token and pool data
+      ├── /api/safety ...... CoinGecko API: token risk data
       ├── /api/quote ....... Jupiter quote
       └── /api/order, /api/execute ... Jupiter swap
 ```
@@ -132,6 +146,7 @@ The server refuses unlisted Solana calls and requests from other websites' pages
 |---|---|
 | `src/scan.ts`, `src/classify.ts` | Reading and grouping token accounts |
 | `src/prices.ts`, `src/quotes.ts`, `src/summary.ts` | CoinGecko data, Jupiter quotes and totals |
+| `src/facts.ts`, `src/safety.ts` | Plain-language token facts and warnings |
 | `src/sell.ts`, `src/Selling.tsx` | Selling tokens, review and results |
 | `src/close.ts`, `src/Closing.tsx` | Closing accounts, review and receipt |
 | `src/Trays.tsx` | The sorted wallet view |
@@ -141,16 +156,18 @@ The server refuses unlisted Solana calls and requests from other websites' pages
 
 ## Testing
 
-`npm test` runs 27 automated tests. They cover grouping and valuing tokens, closing accounts, selling and its safety stops, and the server's checks.
+`npm test` runs 32 automated tests. They cover grouping and valuing tokens, token facts and warnings, closing accounts, selling and its safety stops, and the server's checks.
 
 | Flow | How it has been tested |
 |---|---|
 | Connecting a wallet and viewing its tokens | By hand, in the app |
 | Closing empty accounts | Automated tests, and by hand on devnet |
 | Selling small tokens | Automated tests, and confirmed with a real trade on mainnet |
+| Token facts and safety warnings | Automated tests and stand-in data |
 
 ## Limitations
 
+- Safety warnings reflect what CoinGecko reports. Data can be missing or wrong, and holder figures are in beta.
 - Selling works on mainnet only, 10 tokens per round, and needs a little SOL for fees.
 - Quotes change, and are shown before fees.
 - Large wallets take a while, as quotes are fetched one at a time to respect rate limits.

@@ -1,4 +1,5 @@
 import { groupAccounts, type TokenAccount } from "./classify";
+import { activity, overstated, paperValue, money as dollars } from "./facts";
 import { assess, MIN_VALUE_USD, type TokenInfo } from "./prices";
 import type { Quote } from "./quotes";
 
@@ -11,7 +12,7 @@ const MONEY = new Set([
   "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB", // USDT
 ]);
 
-export type Row = { account: TokenAccount; info: TokenInfo | undefined; note: string; usd: number | null };
+export type Row = { account: TokenAccount; info: TokenInfo | undefined; note: string; usd: number | null; detail: string };
 
 export function summarise(accounts: TokenAccount[], info: Map<string, TokenInfo>, quotes: Map<string, Quote>) {
   const { empty, tokens, skipped } = groupAccounts(accounts);
@@ -23,7 +24,17 @@ export function summarise(accounts: TokenAccount[], info: Map<string, TokenInfo>
 
   for (const account of tokens) {
     const token = info.get(account.mint);
-    const row = (note: string, usd: number | null = null) => ({ account, info: token, note, usd });
+    const row = (note: string, usd: number | null = null) => {
+      const paper = paperValue(account.uiAmount, token);
+      const detail = MONEY.has(account.mint)
+        ? ""
+        : usd !== null && overstated(paper, usd)
+          ? `Price says ${dollars(paper!)}, a sale pays less`
+          : note === "No buyer found" && paper !== null && paper >= 1
+            ? `Price says ${dollars(paper)}, but nobody is buying`
+            : activity(token);
+      return { account, info: token, note, usd, detail };
+    };
     if (MONEY.has(account.mint)) {
       keep.push(row("Cash or stablecoin"));
       continue;
@@ -47,7 +58,9 @@ export function summarise(accounts: TokenAccount[], info: Map<string, TokenInfo>
   const depositSol = empty.reduce((sum, a) => sum + a.lamports, 0) / 1e9;
   const solPrice = info.get(SOL_MINT)?.priceUsd ?? null;
   const tokensUsd = sellable.reduce((sum, r) => sum + (r.usd ?? 0), 0);
+  // What the same tokens look like if you trust price x balance alone.
+  const paperUsd = sellable.reduce((sum, r) => sum + (paperValue(r.account.uiAmount, r.info) ?? r.usd ?? 0), 0);
   // null when there is a deposit but no SOL price to value it with
   const totalUsd = depositSol > 0 && solPrice === null ? null : tokensUsd + depositSol * (solPrice ?? 0);
-  return { empty, skipped, sellable, keep, stuck, pending, toQuote, depositSol, totalUsd };
+  return { empty, skipped, sellable, keep, stuck, pending, toQuote, depositSol, totalUsd, tokensUsd, paperUsd };
 }

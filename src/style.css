@@ -161,3 +161,16 @@ header { gap: 12px; }
 .outcomes li { display: grid; grid-template-columns: minmax(0, 1fr) max-content; column-gap: 12px; padding: 8px 0; border-bottom: 1px dashed #0003; }
 .outcomes strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .outcomes small, .outcomes a { grid-column: 1 / -1; }
+
+/* token facts from CoinGecko */
+.logo { width: 18px; height: 18px; border-radius: 50%; object-fit: cover; vertical-align: -4px; margin-right: 6px; flex: none; background: #fff; }
+.coin .logo { width: 24px; height: 24px; margin: 0 0 3px; }
+.detail { display: block; color: var(--faded); font-size: .8rem; line-height: 1.35; overflow-wrap: anywhere; }
+.gap { margin: 4px 0 0; text-align: center; font-weight: 700; }
+.why { list-style: none; margin: 10px 0 0; padding: 0; color: var(--faded); font-size: .9rem; }
+.facts { padding: 0 0 10px 28px; color: var(--faded); font-size: .8rem; line-height: 1.4; }
+.facts p { margin: 0; }
+.facts .warn { color: var(--stamp); font-weight: 700; }
+.picks li + li { border-top: 1px dotted #0002; }
+.picks { max-height: 380px; }
+.source { font-size: .8rem; }

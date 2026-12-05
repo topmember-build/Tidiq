@@ -1,4 +1,4 @@
-const API = "https://pro-api.coingecko.com/api/v3/onchain/networks/solana/tokens/multi/";
+const ONCHAIN = "https://pro-api.coingecko.com/api/v3/onchain/networks/solana/tokens/";
 const USDC = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
 const MINT = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
 
@@ -110,6 +110,52 @@ async function execute(request, env) {
   return Response.json({ status: body.status, signature: body.signature, usd: Number(body.totalOutputAmount ?? 0) / 1e6 });
 }
 
+const https = (v) => (typeof v === "string" && v.startsWith("https://") ? v : null);
+
+// Name, price and trading activity for up to 50 tokens, with each token's top pool, in one call.
+function trim({ attributes: a, relationships }, pools) {
+  const pool = pools.get(relationships?.top_pools?.data?.[0]?.id);
+  // Pool price moves and seller counts describe the pool's first ("base") token only.
+  const base = pool?.relationships?.base_token?.data?.id === `solana_${a.address}` ? pool.attributes : null;
+  return {
+    mint: a.address,
+    name: a.name,
+    symbol: a.symbol,
+    priceUsd: num(a.price_usd),
+    liquidityUsd: num(a.total_reserve_in_usd),
+    image: https(a.image_url),
+    volume24hUsd: num(a.volume_usd?.h24),
+    lastTrade: num(a.last_trade_timestamp),
+    change24h: num(base?.price_change_percentage?.h24),
+    sellers24h: num(base?.transactions?.h24?.sellers),
+  };
+}
+
+// CoinGecko reports yes/no, true/false, an address or "unknown". null means we don't know.
+const flag = (v) => (v === true || v === "yes" ? true : v === false || v === "no" ? false : null);
+const authority = (v) => (typeof v === "string" && MINT.test(v) ? true : flag(v));
+
+// What CoinGecko reports about one token's risks.
+async function safety(url, env) {
+  const mint = url.searchParams.get("mint") ?? "";
+  if (!MINT.test(mint)) return Response.json({ error: "Bad request." }, { status: 400 });
+  if (!env.COINGECKO_API_KEY) return Response.json({ error: "CoinGecko key is not set." }, { status: 500 });
+
+  const res = await fetch(`${ONCHAIN}${mint}/info`, { headers: { "x-cg-pro-api-key": env.COINGECKO_API_KEY } }).catch(() => null);
+  if (!res || (!res.ok && res.status !== 404)) return Response.json({ error: "Couldn't check this token." }, { status: 502 });
+  const a = res.ok ? ((await res.json().catch(() => null))?.data?.attributes ?? {}) : {};
+  return Response.json(
+    {
+      honeypot: flag(a.is_honeypot),
+      mintAuthority: authority(a.mint_authority),
+      freezeAuthority: authority(a.freeze_authority),
+      developerPercent: num(a.developer_holding_percentage),
+      top10Percent: num(a.holders?.distribution_percentage?.top_10),
+    },
+    { headers: { "cache-control": "public, max-age=300, s-maxage=3600" } },
+  );
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -125,6 +171,7 @@ export default {
     if (request.method === "GET" && url.pathname === "/api/order") return order(url, env);
     if (request.method === "POST" && url.pathname === "/api/execute") return execute(request, env);
     if (request.method === "GET" && url.pathname === "/api/quote") return quote(url, env);
+    if (request.method === "GET" && url.pathname === "/api/safety") return safety(url, env);
     if (request.method !== "GET" || url.pathname !== "/api/tokens") return new Response("Not found", { status: 404 });
 
     const mints = (url.searchParams.get("mints") ?? "").split(",");
@@ -133,18 +180,13 @@ export default {
     }
     if (!env.COINGECKO_API_KEY) return Response.json({ error: "CoinGecko key is not set." }, { status: 500 });
 
-    const res = await fetch(API + mints.join(","), { headers: { "x-cg-pro-api-key": env.COINGECKO_API_KEY } }).catch(() => null);
+    const res = await fetch(`${ONCHAIN}multi/${mints.join(",")}?include=top_pools`, { headers: { "x-cg-pro-api-key": env.COINGECKO_API_KEY } }).catch(() => null);
     if (!res) return Response.json({ error: "Couldn't reach CoinGecko. Check your connection and try again." }, { status: 502 });
     if (!res.ok) return Response.json({ error: `CoinGecko returned ${res.status}.` }, { status: 502 });
 
     const body = await res.json();
-    const tokens = (body.data ?? []).map(({ attributes: a }) => ({
-      mint: a.address,
-      name: a.name,
-      symbol: a.symbol,
-      priceUsd: num(a.price_usd),
-      liquidityUsd: num(a.total_reserve_in_usd),
-    }));
+    const pools = new Map((body.included ?? []).map((p) => [p.id, p]));
+    const tokens = (body.data ?? []).map((t) => trim(t, pools));
     return Response.json({ tokens });
   },
 };

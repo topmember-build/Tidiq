@@ -16,7 +16,29 @@ test("sends the key and trims the response", async () => {
   vi.stubGlobal("fetch", spy);
   const body = await (await call(mint)).json();
   expect(spy.mock.calls[0][1].headers["x-cg-pro-api-key"]).toBe("test");
-  expect(body.tokens[0]).toEqual({ mint, name: "Wrapped SOL", symbol: "SOL", priceUsd: 10, liquidityUsd: 5 });
+  expect(spy.mock.calls[0][0]).toContain("include=top_pools");
+  expect(body.tokens[0]).toEqual({
+    mint, name: "Wrapped SOL", symbol: "SOL", priceUsd: 10, liquidityUsd: 5,
+    image: null, volume24hUsd: null, lastTrade: null, change24h: null, sellers24h: null,
+  });
+});
+
+test("reads pool figures only when the token is the pool's base token", async () => {
+  const other = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
+  const token = (address) => ({ attributes: { address, volume_usd: { h24: "40" }, image_url: "missing.png" }, relationships: { top_pools: { data: [{ id: "p" }] } } });
+  const pool = { id: "p", attributes: { price_change_percentage: { h24: "-12" }, transactions: { h24: { sellers: 3 } } }, relationships: { base_token: { data: { id: `solana_${mint}` } } } };
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json({ data: [token(mint), token(other)], included: [pool] })));
+  const { tokens } = await (await call(mint)).json();
+  expect(tokens.map((t) => [t.volume24hUsd, t.change24h, t.sellers24h, t.image])).toEqual([[40, -12, 3, null], [40, null, null, null]]);
+});
+
+test("reports safety flags, and unknown as unknown", async () => {
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json({ data: { attributes: {
+    is_honeypot: "unknown", mint_authority: "no", freeze_authority: mint,
+    developer_holding_percentage: "10.72", holders: { distribution_percentage: { top_10: "32.9" } },
+  } } })));
+  const res = await worker.fetch(new Request(`http://x/api/safety?mint=${mint}`), { COINGECKO_API_KEY: "test" });
+  expect(await res.json()).toEqual({ honeypot: null, mintAuthority: false, freezeAuthority: true, developerPercent: 10.72, top10Percent: 32.9 });
 });
 
 test("turns a Jupiter quote into dollars without sending a wallet", async () => {

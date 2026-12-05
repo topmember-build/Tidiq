@@ -1,4 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { checkAll, describe, type Check } from "./safety";
+import TokenIcon from "./TokenIcon";
 import type { SellItem, SellResult } from "./sell";
 import { usd } from "./Trays";
 
@@ -17,6 +19,14 @@ export function SellReview({ items, more, busy, step, onBack, onConfirm }: {
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const chosen = items.filter((i) => picked.has(i.account.address));
   const count = `${chosen.length} token${chosen.length === 1 ? "" : "s"}`;
+
+  const [checks, setChecks] = useState(new Map<string, Check>());
+  const mints = items.map((i) => i.account.mint).join(",");
+  useEffect(() => {
+    let stopped = false;
+    checkAll(mints.split(","), (mint, check) => !stopped && setChecks((old) => new Map(old).set(mint, check)), () => stopped);
+    return () => { stopped = true; };
+  }, [mints]);
 
   const toggle = (address: string) =>
     setPicked((old) => {
@@ -42,17 +52,34 @@ export function SellReview({ items, more, busy, step, onBack, onConfirm }: {
           <li key={i.account.address}>
             <label>
               <input type="checkbox" checked={picked.has(i.account.address)} disabled={busy} onChange={() => toggle(i.account.address)} />
-              <span title={i.account.mint}>{i.name}</span>
+              <span title={i.account.mint}><TokenIcon src={i.image} />{i.name}</span>
               <span>{usd(i.usd)}</span>
             </label>
+            <div className="facts">
+              {i.detail && <p>{i.detail}</p>}
+              <Findings check={checks.get(i.account.mint)} />
+            </div>
           </li>
         ))}
       </ul>
+      <p className="muted source">Token facts and warnings come from the CoinGecko API. They can be incomplete, and no warning doesn't mean safe.</p>
       <button className="primary" disabled={busy || !chosen.length} onClick={() => onConfirm(chosen)}>
         {busy ? `Selling ${step + 1} of ${chosen.length}. Check your wallet.` : chosen.length ? `Sell ${count}` : "Tick a token to sell"}
       </button>
       <button className="link" disabled={busy} onClick={onBack}>Go back</button>
     </div>
+  );
+}
+
+function Findings({ check }: { check: Check | undefined }) {
+  if (!check) return <p>Checking safety data…</p>;
+  if (check === "error") return <p>Couldn't check safety data.</p>;
+  const { warnings, note } = describe(check);
+  return (
+    <>
+      {warnings.map((w) => <p key={w} className="warn">{w}</p>)}
+      {note && <p>{note}</p>}
+    </>
   );
 }
 

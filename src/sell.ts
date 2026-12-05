@@ -7,7 +7,7 @@ export const SELL_ROUND = 10;
 // A trade is skipped if it now pays less than this share of the price the owner was shown.
 const MIN_SHARE_OF_QUOTE = 0.9;
 
-export type SellItem = { account: TokenAccount; name: string; usd: number };
+export type SellItem = { account: TokenAccount; name: string; usd: number; detail?: string; image?: string | null };
 export type SellResult = SellItem & {
   status: "sold" | "skipped" | "unconfirmed";
   received: number; // USDC

@@ -1,6 +1,8 @@
 import type { CSSProperties, ReactNode } from "react";
 import type { TokenAccount } from "./classify";
 import CountUp from "./CountUp";
+import { overstated } from "./facts";
+import TokenIcon from "./TokenIcon";
 import { isCopycat, type TokenInfo } from "./prices";
 import type { Quote } from "./quotes";
 import { KEEP_ABOVE_USD, summarise, type Row } from "./summary";
@@ -56,6 +58,7 @@ export default function Trays({ accounts, info, quotes, children }: Props) {
               const style = { "--d": `${size}px`, background: COLOURS[i % COLOURS.length] } as CSSProperties;
               return (
                 <div key={r.account.address} className={isCopycat(r.info) ? "coin fake" : "coin"} style={style}>
+                  {size >= 84 && <TokenIcon src={r.info?.image} />}
                   <b>{name(r)}</b>
                   <span>{usd(r.usd ?? 0)}</span>
                 </div>
@@ -66,10 +69,20 @@ export default function Trays({ accounts, info, quotes, children }: Props) {
         ) : (
           <p>{checking ? "Coins land here as quotes come in." : "No small tokens with a buyer."}</p>
         )}
+        {!checking && overstated(s.paperUsd, s.tokensUsd) && (
+          <p className="gap">Prices alone say {usd(s.paperUsd)}. Selling now gets about {usd(s.tokensUsd)}.</p>
+        )}
       </Tray>
 
       <Tray className="stuck" title={`${s.stuck.length} with no sale`} rows={s.stuck}>
         <Rings count={s.stuck.length} />
+        {s.stuck.length > 0 && (
+          <ul className="why">
+            {reasons(s.stuck).map(([reason, count]) => (
+              <li key={reason}>{count}: {reason.toLowerCase()}</li>
+            ))}
+          </ul>
+        )}
       </Tray>
 
       <Tray className="empty" title={`${s.empty.length} empty accounts`}>
@@ -100,8 +113,9 @@ function Tray({ className, title, rows, children }: { className: string; title: 
             {rows.map((r) => (
               <li key={r.account.address}>
                 <span title={name(r)}>
-                  <span className="token">{name(r)}</span>
+                  <span className="token"><TokenIcon src={r.info?.image} />{name(r)}</span>
                   {isCopycat(r.info) && <small>not the real one</small>}
+                  {r.detail && <span className="detail">{r.detail}</span>}
                 </span>
                 <span>{r.usd === null ? r.note : usd(r.usd)}</span>
               </li>
@@ -111,6 +125,13 @@ function Tray({ className, title, rows, children }: { className: string; title: 
       )}
     </section>
   );
+}
+
+// The most common reasons nothing here can be sold, most frequent first.
+function reasons(rows: Row[]) {
+  const counts = new Map<string, number>();
+  for (const r of rows) counts.set(r.note, (counts.get(r.note) ?? 0) + 1);
+  return [...counts].sort((a, b) => b[1] - a[1]).slice(0, 3);
 }
 
 // One ring per account, so the clutter is visible. Very large wallets are summarised.

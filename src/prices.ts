@@ -4,6 +4,11 @@ export type TokenInfo = {
   symbol: string;
   priceUsd: number | null;
   liquidityUsd: number | null;
+  image?: string | null;
+  volume24hUsd?: number | null;
+  lastTrade?: number | null; // seconds since 1970
+  change24h?: number | null; // percent
+  sellers24h?: number | null;
 };
 
 // First-pass cut-offs. A real swap quote will confirm these later.

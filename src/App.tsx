@@ -93,7 +93,7 @@ export default function App() {
   const sorted = scan ? summarise(scan.accounts, scan.info, quotes) : null;
   const toSell: SellItem[] =
     sorted && !sorted.pending.length && import.meta.env.MODE !== "devnet"
-      ? sorted.sellable.map((r) => ({ account: r.account, name: (r.info?.symbol || short(r.account.mint)) + (isCopycat(r.info) ? " (copy)" : ""), usd: r.usd ?? 0 }))
+      ? sorted.sellable.map((r) => ({ account: r.account, name: (r.info?.symbol || short(r.account.mint)) + (isCopycat(r.info) ? " (copy)" : ""), usd: r.usd ?? 0, detail: r.detail, image: r.info?.image }))
       : [];
 
   async function confirmSell(chosen: SellItem[]) {
