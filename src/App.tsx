@@ -15,6 +15,9 @@ import { Done, Review } from "./Closing";
 import { SELL_ROUND, sellTokens, type SellItem, type SellResult } from "./sell";
 import { SellReview, Sold } from "./Selling";
 
+// A public address for visitors who don't have one to hand. Always opened read-only.
+const EXAMPLE = "AH75Bn6QHSt5K2Ad4p1otns3JTwpSJWZTwiwKWNhmnKx";
+
 const short = (s: string) => `${s.slice(0, 4)}…${s.slice(-4)}`;
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -38,6 +41,7 @@ export default function App() {
   const [step, setStep] = useState("");
   const owner = preview ?? publicKey;
   const ownerId = owner?.toBase58();
+  const isExample = preview?.toBase58() === EXAMPLE;
 
   useEffect(() => {
     let stale = false;
@@ -138,6 +142,7 @@ export default function App() {
               </div>
               {formError && <p role="alert">{formError}</p>}
             </form>
+            <button className="link example" onClick={() => { setFormError(""); setPreview(new PublicKey(EXAMPLE)); }}>Try an example wallet</button>
           </section>
           <div className="tray show" aria-hidden="true">
             {["#ffcf33", "#ff6b4a", "#7ad7f0", "#b8e986", "#d3b5ff", "#ffcf33", "#7ad7f0"].map((c, i) => <i key={i} style={{ background: c }} />)}
@@ -147,8 +152,8 @@ export default function App() {
 
       {preview && (
         <p className="notice">
-          Checking {short(preview.toBase58())}, read only.{" "}
-          <button className="link" onClick={() => setPreview(null)}>Check another</button>
+          {isExample ? "Example wallet" : "Checking"} {short(preview.toBase58())}, read only.{" "}
+          <button className="link" onClick={() => setPreview(null)}>{isExample ? "Check your own" : "Check another"}</button>
         </p>
       )}
 
@@ -187,7 +192,7 @@ export default function App() {
               {toSell.length > 0 && signTransaction && <button className="secondary" onClick={() => setSelling(true)}>Sell small tokens</button>}
             </>
           ) : (
-            (toClose.length > 0 || toSell.length > 0) && <p className="muted">Is this yours? Connect it to claim or sell.</p>
+            (toClose.length > 0 || toSell.length > 0) && <p className="muted">{isExample ? "This is an example. Check your own wallet to claim or sell." : "Is this yours? Connect it to claim or sell."}</p>
           )}
         </Trays>
       )}

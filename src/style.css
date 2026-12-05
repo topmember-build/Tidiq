@@ -174,3 +174,4 @@ header { gap: 12px; }
 .picks li + li { border-top: 1px dotted #0002; }
 .picks { max-height: 380px; }
 .source { font-size: .8rem; }
+.example { display: block; margin-top: 18px; text-underline-offset: 3px; }

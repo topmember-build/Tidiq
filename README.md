@@ -20,7 +20,7 @@ Built for the [Long Tail hackathon](https://superteam.fun/earn/hackathon/long-ta
 
 ## What it does
 
-- **Check any wallet.** Connect your own, or paste an address for a read-only look.
+- **Check any wallet.** Connect your own, paste an address for a read-only look, or try the example wallet.
 - **See it sorted.** Every token account lands in one group:
 
 | Group | Meaning |
