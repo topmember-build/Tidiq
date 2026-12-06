@@ -6,7 +6,7 @@ On Solana, each token sits in its own account with a small deposit. Empty accoun
 
 **Live app:** https://try-tidiq.vercel.app
 
-**Demo video:** https://youtu.be/egcRq_FrXvI (app screens use illustrative data)
+**Demo video:** https://youtu.be/dHz-NxgdcRU (app screens use illustrative data)
 
 Built for the [Long Tail hackathon](https://superteam.fun/earn/hackathon/long-tail) (Consumer Apps track).
 
